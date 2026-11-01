@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/manaflow-ai/cmux/main/web/data/cmux.schema.json",
+  "schemaVersion": 1,
+
+  // JSONC: comments and trailing commas are allowed.
+  // Everything not set here falls back to the value saved in Settings.
+
+  "automation": {
+    // Default was "cmuxOnly", which rejects any process that isn't a direct
+    // descendant of a cmux terminal. herdr panes are children of the herdr
+    // server, so every cmux CLI call from inside herdr got "Access denied".
+    // "automation" skips the ancestry check but keeps the socket at 0600,
+    // so only processes running as your own macOS user can connect.
+    // Avoid "allowAll": it makes the socket 0666 (any local user).
+    // NOTE: the socket listener only picks this up on a full quit + relaunch.
+    "socketControlMode": "automation"
+  },
+
+  // Command palette entries (Cmd+Shift+P, type "ssh").
+  // These type the command into the focused terminal, so they work from a
+  // plain cmux tab or, with the setting above, from a herdr pane too.
+  "commands": [
+    {
+      "name": "SSH: devel-minidevbox",
+      "keywords": ["ssh", "dev", "minidevbox", "remote"],
+      "command": "cmux ssh devel-minidevbox --name \"minidevbox\""
+    },
+    {
+      "name": "SSH: devel-minidevbox (cloudflared)",
+      "keywords": ["ssh", "dev", "minidevbox", "cloudflared", "tunnel"],
+      "command": "cmux ssh devel-minidevbox-cloudflared --name \"minidevbox (cf)\""
+    }
+  ]
+}

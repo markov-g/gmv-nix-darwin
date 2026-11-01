@@ -258,6 +258,9 @@ in
 
     # ── Herdr config ──────────────────────────────────────────────────────────
     ".config/herdr/config.toml".source               = ./dotfiles/macos/.config/herdr/config.toml;
+
+    # ── cmux config ───────────────────────────────────────────────────────────
+    ".config/cmux/cmux.json".source                  = ./dotfiles/macos/.config/cmux/cmux.json;
     # Skills: shared sources from .claude/skills/ (same pattern as Codex).
     # reflect omitted -- references tool-specific log paths; add separately if needed.
     ".config/opencode/skills/diff-self-review/SKILL.md".source    = ./dotfiles/macos/.claude/skills/diff-self-review/SKILL.md;
