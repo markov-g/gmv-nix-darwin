@@ -16,19 +16,33 @@
     "socketControlMode": "automation"
   },
 
+  "remoteTmux": {
+    "beta": {
+      // Declarative equivalent of Settings > Beta Features > Remote tmux.
+      // Required for `cmux ssh-tmux` below to do anything -- the feature
+      // ships hard-disabled and otherwise has to be flipped on by hand per
+      // machine. Reattaches to the real tmux server on the remote host
+      // (session = cmux workspace, window = tab, pane = split) instead of
+      // opening a plain SSH shell.
+      "enabled": true
+    }
+  },
+
   // Command palette entries (Cmd+Shift+P, type "ssh").
   // These type the command into the focused terminal, so they work from a
   // plain cmux tab or, with the setting above, from a herdr pane too.
   "commands": [
     {
-      "name": "SSH: devel-minidevbox",
-      "keywords": ["ssh", "dev", "minidevbox", "remote"],
-      "command": "cmux ssh devel-minidevbox --name \"minidevbox\""
+      "name": "SSH (tmux mirror): devel-minidevbox",
+      "keywords": ["ssh", "dev", "minidevbox", "remote", "tmux", "mirror"],
+      // ssh-tmux takes no --name: the mirrored sessions name themselves
+      // after the remote tmux session/window names.
+      "command": "cmux ssh-tmux devel-minidevbox"
     },
     {
-      "name": "SSH: devel-minidevbox (cloudflared)",
-      "keywords": ["ssh", "dev", "minidevbox", "cloudflared", "tunnel"],
-      "command": "cmux ssh devel-minidevbox-cloudflared --name \"minidevbox (cf)\""
+      "name": "SSH (tmux mirror): devel-minidevbox (cloudflared)",
+      "keywords": ["ssh", "dev", "minidevbox", "cloudflared", "tunnel", "tmux", "mirror"],
+      "command": "cmux ssh-tmux devel-minidevbox-cloudflared"
     }
   ]
 }
