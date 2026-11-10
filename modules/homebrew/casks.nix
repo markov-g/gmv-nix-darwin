@@ -21,7 +21,7 @@ let
     { name = "brave-browser"; greedy = true; }
     { name = "carbon-copy-cloner"; greedy = true; }
     { name = "chatgpt"; greedy = true; }
-    { name = "claude"; greedy = true; }    
+    { name = "claude"; greedy = true; }
     { name = "cmux"; greedy = true; } # manaflow-ai/cmux -- Ghostty-based terminal, remote tmux mirroring
     { name = "codex"; greedy = true; }
     { name = "devpod"; greedy = true; }
@@ -30,7 +30,7 @@ let
     { name = "font-fira-code-nerd-font"; greedy = true; }
     { name = "font-hack-nerd-font"; greedy = true; }
     { name = "font-source-code-pro"; greedy = true; }
-    { name = "google-gemini"; greedy = true; }
+    # { name = "google-gemini"; greedy = true; }
     { name = "iterm2"; greedy = true; }
     { name = "jetbrains-toolbox"; greedy = true; }
     { name = "jordanbaird-ice"; greedy = true; }
@@ -95,6 +95,7 @@ let
       { name = "reikey"; greedy = true; } # keylogger guard
       { name = "thinkorswim"; greedy = true; }
       { name = "tradingview"; greedy = true; }
+      { name = "lm-studio"; greedy = true; }
     ];
 
     "SE1L649RJQC4F" = [

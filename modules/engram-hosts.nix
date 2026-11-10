@@ -15,4 +15,5 @@
 # opencode.jsonc MCP block are all gone on the next rebuild.
 [
   "minidevbox"
+  "SE1FXHLQH3MTP"
 ]
