@@ -8,7 +8,7 @@
   "antigen" # zsh plugin manager (sourced from BREW_PREFIX in .zshrc)
   # "aws-shell"
   "awscli"
-  "azure-cli"
+#y  "azure-cli"
   "blueutil" # Bluetooth control (used in ~/.sleep / ~/.wakeup)
   "libxcb"
   #  "code-server"

@@ -18,6 +18,7 @@ let
   shared = [
     { name = "1password-cli"; greedy = true; }
     { name = "1password"; greedy = true; }
+    { name = "azure-cli"; greedy = true; }
     { name = "brave-browser"; greedy = true; }
     { name = "carbon-copy-cloner"; greedy = true; }
     { name = "chatgpt"; greedy = true; }
