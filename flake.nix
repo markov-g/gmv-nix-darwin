@@ -200,7 +200,7 @@
         user           = "mch12700";    # different username on work machine
         system         = "aarch64-darwin";
         enableMas      = true;
-        enableEngram   = false;
+        enableEngram   = true;   # was added to the old engram-hosts.nix on origin/mac-mini (a2906cf), carried forward here
         claudeAutonomy = "default";
         enableArchify  = false;
       };
