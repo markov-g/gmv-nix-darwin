@@ -38,17 +38,60 @@
     # Engram (local-only persistent memory MCP server) -- see brews.nix and
     # opencode.jsonc's "mcp.engram" block.
     gentleman-programming-tap = { url = "github:Gentleman-Programming/homebrew-tap"; flake = false; };
+
+    # Archify (archify.si) -- UML/diagram-generation Agent Skill for Claude
+    # Code / Codex / OpenCode. Pinned at a release tag instead of installed
+    # via the upstream `npx -y skills@latest add ...` CLI: that command just
+    # fetches this same GitHub repo and copies files into a skill directory,
+    # so fetching it declaratively via Nix and symlinking it in (gated by
+    # enableArchify, see flake.nix's mkDarwin/mkHomeUser and home.nix) gets
+    # the same result with zero npx/npm and full reproducibility. Whole repo
+    # fetched (flake=false, no sparse checkout available for a plain GitHub
+    # tarball) -- only the archify/ and archify-pr/ subdirectories are
+    # actually symlinked anywhere; the rest (docs/, test/, website/, etc.)
+    # sits unused in the Nix store, same tradeoff already accepted for
+    # homebrew-core/homebrew-cask below.
+    archify-skill = { url = "github:tt-a1i/archify/v3.3.5"; flake = false; };
   };
 
   outputs = { self, nixpkgs, nix-darwin, home-manager, nix-homebrew, ... }@inputs:
 
   let
     # ── Helper: build a darwinSystem for one machine ─────────────────────────
-    # host, user, system are injected into every module via specialArgs.
-    # To add a machine: copy a block in darwinConfigurations below.
-    mkDarwin = { host, user, system ? "aarch64-darwin", enableMas ? true }:
+    # host, user, system, and every per-machine toggle below are injected into
+    # every module via specialArgs. To add a machine: copy a block in
+    # darwinConfigurations below.
+    #
+    # enableEngram: local-only memory MCP server (Homebrew tap/cask,
+    # opencode.jsonc "mcp.engram" block, the brew-trust activation reminder --
+    # all gated off this one flag). Off by default: gentleman-programming/tap
+    # requires a one-time, manual, interactive `brew trust` per formula/cask
+    # on first use (Homebrew's Tap Trust security gate -- see
+    # docs.brew.sh/Taps -- has no declarative/non-interactive bypass), so
+    # it's opt-in per machine rather than silently applied everywhere.
+    # NOTE: a host's Homebrew install is shared by every local user, but this
+    # flag is only visible to the darwinConfiguration/homeConfiguration call
+    # site it's set on -- if a host has both an admin (mkDarwin) and a
+    # standalone (mkHomeUser) account, set enableEngram on both call sites
+    # for that host to keep them in sync. Only one physical host
+    # (minidevbox) uses this today; see both call sites below.
+    #
+    # claudeAutonomy: "default" (restrictive -- plan-first, deny/ask lists,
+    # blocking PreToolUse hook; matches CLAUDE.md's Execution Safety rules)
+    # or "full" (permissions.defaultMode = "bypassPermissions", audit-only
+    # hook instead of the blocking one, sandbox stays enabled, secret-file
+    # Read() denies stay active -- see home.nix's claudeSettingsAutonomous
+    # and .codex/AGENTS-autonomy-addendum.md for exactly what does and does
+    # not change). Per-user@host, not per-host: bypass mode is chosen at
+    # process launch by a specific OS account, so a host with more than one
+    # user needs this set individually per account, unlike enableEngram.
+    #
+    # enableArchify: Claude/Codex/OpenCode skill from archify.si -- see the
+    # archify-skill flake input above and home.nix for what gets symlinked.
+    # Same host-wide-but-set-per-call-site caveat as enableEngram.
+    mkDarwin = { host, user, system ? "aarch64-darwin", enableMas ? true, enableEngram ? false, claudeAutonomy ? "default", enableArchify ? false }:
       nix-darwin.lib.darwinSystem {
-        specialArgs = { inherit host user inputs enableMas; };
+        specialArgs = { inherit host user inputs enableMas enableEngram claudeAutonomy enableArchify; };
 
         modules = [
           # ── Set target platform (replaces deprecated `system` arg) ───────
@@ -78,17 +121,13 @@
                 "sdkman/tap"     = inputs.sdkman-tap;
                 "xtool-org/tap"  = inputs.xtool-org-tap;
               }
-              # gentleman-programming/tap (Engram): only on hosts listed in
-              # modules/engram-hosts.nix. This tap requires a manual,
-              # interactive `brew trust` per formula/cask on first use
-              # (Homebrew's Tap Trust security gate -- see docs.brew.sh/Taps
-              # -- has no non-interactive/declarative bypass). That one-time
-              # manual step is accepted deliberately on a chosen subset of
-              # machines, not rolled out everywhere. The exact command to run
-              # is printed during darwin-rebuild activation -- see
+              # gentleman-programming/tap (Engram): only when enableEngram is
+              # set on this machine's mkDarwin call (see the comment above
+              # mkDarwin for why it's gated). The exact `brew trust` command
+              # to run is printed during darwin-rebuild activation -- see
               # homebrew.nix. See casks.nix and opencode.jsonc for the
-              # matching host-scoping (same engram-hosts.nix list).
-              // (if builtins.elem host (import ./modules/engram-hosts.nix) then {
+              # matching enableEngram-scoping.
+              // (if enableEngram then {
                 "gentleman-programming/tap" = inputs.gentleman-programming-tap;
               } else {});
             };
@@ -103,7 +142,7 @@
             home-manager.useGlobalPkgs   = true;
             home-manager.useUserPackages = true;
             home-manager.backupFileExtension = "hm-backup";
-            home-manager.extraSpecialArgs = { inherit host user inputs; };
+            home-manager.extraSpecialArgs = { inherit host user inputs enableEngram claudeAutonomy enableArchify; };
             home-manager.sharedModules   = [ inputs.sops-nix.homeManagerModules.sops ];
             home-manager.users.${user}   = import ./modules/home.nix;
           })
@@ -115,10 +154,10 @@
     # No darwin-rebuild needed — activate with:
     #   home-manager switch --flake .#<user>@<host>
     # Users & Groups; the other homeConfigurations entry is never activated.
-    mkHomeUser = { user, host, system ? "aarch64-darwin" }:
+    mkHomeUser = { user, host, system ? "aarch64-darwin", enableEngram ? false, claudeAutonomy ? "default", enableArchify ? false }:
       home-manager.lib.homeManagerConfiguration {
         pkgs = nixpkgs.legacyPackages.${system};
-        extraSpecialArgs = { inherit inputs user host; };
+        extraSpecialArgs = { inherit inputs user host enableEngram claudeAutonomy enableArchify; };
         modules = [
           ./modules/home-standard.nix          # dotfiles + brews-only Homebrew
           inputs.sops-nix.homeManagerModules.sops
@@ -130,49 +169,81 @@
       # Apply:  darwin-rebuild switch --flake .#<host>
       # Build:  darwin-rebuild build  --flake .#<host>  (no activation)
 
+      # Every toggle is listed explicitly on every machine, even at its
+      # default value -- the point is that a machine's full feature set is
+      # readable from its own block, with nothing hidden behind an omitted
+      # default. Defaults: enableMas = true, enableEngram = false,
+      # claudeAutonomy = "default", enableArchify = false.
+
       "r1pp3r" = mkDarwin {
-        host   = "r1pp3r";
-        user   = "r1pp3r"; 
-        system = "aarch64-darwin";
+        host           = "r1pp3r";
+        user           = "r1pp3r";
+        system         = "aarch64-darwin";
+        enableMas      = true;
+        enableEngram   = false;
+        claudeAutonomy = "default";
+        enableArchify  = false;
       };
 
       "SE1L649RJQC4F" = mkDarwin {
-        host   = "SE1L649RJQC4F";
-        user   = "mch12700";    # different username on work machine
-        system = "aarch64-darwin";
+        host           = "SE1L649RJQC4F";
+        user           = "mch12700";    # different username on work machine
+        system         = "aarch64-darwin";
+        enableMas      = true;
+        enableEngram   = false;
+        claudeAutonomy = "default";
+        enableArchify  = false;
       };
 
       "SE1FXHLQH3MTP" = mkDarwin {
-        host   = "SE1FXHLQH3MTP";
-        user   = "mch12700";    # different username on work machine
-        system = "aarch64-darwin";
+        host           = "SE1FXHLQH3MTP";
+        user           = "mch12700";    # different username on work machine
+        system         = "aarch64-darwin";
+        enableMas      = true;
+        enableEngram   = false;
+        claudeAutonomy = "default";
+        enableArchify  = false;
       };
 
       "minidevbox" = mkDarwin {
-        host      = "minidevbox";
-        user      = "r1pp3r";
-        system    = "aarch64-darwin";
-      };      
+        host           = "minidevbox";
+        user           = "r1pp3r";
+        system         = "aarch64-darwin";
+        enableMas      = true;
+        enableEngram   = true;
+        claudeAutonomy = "default";
+        enableArchify  = false;
+      };
 
       "minidevboxvm" = mkDarwin {
-        host      = "minidevboxvm";
-        user      = "devel";
-        system    = "aarch64-darwin";        
+        host           = "minidevboxvm";
+        user           = "devel";
+        system         = "aarch64-darwin";
+        enableMas      = true;
+        enableEngram   = false;
+        claudeAutonomy = "default";
+        enableArchify  = false;
       };
 
       "openclaw" = mkDarwin {
-        host   = "openclaw";
-        user   = "r1pp3r";
-        system = "aarch64-darwin";
-        enableMas = false;   # no Apple ID on this machine
-      };      
-      
-      # Uncomment + fill in to add another machine:      
+        host           = "openclaw";
+        user           = "r1pp3r";
+        system         = "aarch64-darwin";
+        enableMas      = false;   # no Apple ID on this machine
+        enableEngram   = false;
+        claudeAutonomy = "full";
+        enableArchify  = true;
+      };
+
+      # Uncomment + fill in to add another machine (keep every key explicit):
       # "worklaptop" = mkDarwin {
-      #   host   = "worklaptop";
-      #   user   = "gmarkov";    # different username on work machine
-      #   system = "aarch64-darwin";
-      #   enableMas = false;   # no Apple ID on this machine
+      #   host           = "worklaptop";
+      #   user           = "gmarkov";    # different username on work machine
+      #   system         = "aarch64-darwin";
+      #   enableMas      = false;   # no Apple ID on this machine
+      #   enableEngram   = false;
+      #   claudeAutonomy = "default";
+      #   enableArchify  = false;
       # };
     };
 
@@ -189,32 +260,52 @@
     #     then run home-manager switch as that user.
     homeConfigurations = {
 
+      # Every toggle listed explicitly, even at its default -- same reasoning
+      # as darwinConfigurations above. Defaults: enableEngram = false,
+      # claudeAutonomy = "default", enableArchify = false. (No enableMas
+      # here -- mkHomeUser never touches MAS at all.)
+
       # ── minidevbox — pick one: llmautomation (AI/automation workloads)
       #                           devel         (general dev work)
       "llmautomation@minidevbox" = mkHomeUser {
-        user = "llmautomation";
-        host = "minidevbox";
+        user           = "llmautomation";
+        host           = "minidevbox";
+        enableEngram   = true;   # keep in sync with darwinConfigurations.minidevbox
+        claudeAutonomy = "default";
+        enableArchify  = true;
       };
       "devel@minidevbox" = mkHomeUser {
-        user = "devel";
-        host = "minidevbox";
+        user           = "devel";
+        host           = "minidevbox";
+        enableEngram   = true;   # keep in sync with darwinConfigurations.minidevbox
+        claudeAutonomy = "full";
+        enableArchify  = true;
       };
 
       # ── minidevboxvm — devel fits best for VM-based dev environments
       "devel@minidevboxvm" = mkHomeUser {
-        user = "devel";
-        host = "minidevboxvm";
+        user           = "devel";
+        host           = "minidevboxvm";
+        enableEngram   = false;
+        claudeAutonomy = "full";
+        enableArchify  = true;
       };
 
       "llmautomation@openclaw" = mkHomeUser {
-        user = "llmautomation";
-        host = "openclaw";
+        user           = "llmautomation";
+        host           = "openclaw";
+        enableEngram   = false;
+        claudeAutonomy = "default";
+        enableArchify  = false;
       };
 
-      # ── Add future machines here as needed, e.g.:
+      # Add future machines here as needed, e.g.:
       # "llmautomation@somenewhostname" = mkHomeUser {
-      #   user = "llmautomation";
-      #   host = "somenewhostname";
+      #   user           = "llmautomation";
+      #   host           = "somenewhostname";
+      #   enableEngram   = false;
+      #   claudeAutonomy = "default";
+      #   enableArchify  = false;
       # };
     };
   };

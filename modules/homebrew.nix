@@ -1,11 +1,9 @@
-{ config, lib, inputs, user, host, enableMas, ... }:
+{ config, lib, inputs, user, host, enableMas, enableEngram ? false, ... }:
 
 let
   brews = import ./homebrew/brews.nix;
-  casks = import ./homebrew/casks.nix { inherit host; };
+  casks = import ./homebrew/casks.nix { inherit host enableEngram; };
   masApps = import ./homebrew/mas.nix   { inherit host enableMas; };
-  engramHosts = import ./engram-hosts.nix;
-  engramEnabled = builtins.elem host engramHosts;
 in
 {
   homebrew = {
@@ -32,9 +30,9 @@ in
   # run until a human runs `brew trust` once, interactively. There is no
   # declarative/non-interactive bypass for this (confirmed from Homebrew's
   # own docs), so the most we can do is make the required command
-  # impossible to miss in the activation output. See engram-hosts.nix for
-  # which machines this applies to.
-  system.activationScripts.postActivation.text = lib.mkIf engramEnabled (lib.mkAfter ''
+  # impossible to miss in the activation output. See flake.nix's enableEngram
+  # param (on mkDarwin) for which machines this applies to.
+  system.activationScripts.postActivation.text = lib.mkIf enableEngram (lib.mkAfter ''
     echo ""
     echo "[engram] gentleman-programming/tap requires one-time manual trust."
     echo "[engram] If Engram failed to install above with an 'untrusted tap' error, run:"

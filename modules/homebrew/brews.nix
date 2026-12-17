@@ -84,5 +84,5 @@
 
   # NOTE: engram (local-only memory MCP server) is NOT listed here.
   # gentleman-programming/tap distributes it as a CASK, not a formula --
-  # see casks.nix's per-host section, scoped via modules/engram-hosts.nix.
+  # see casks.nix's engramCasks, gated via flake.nix's enableEngram param.
 ]

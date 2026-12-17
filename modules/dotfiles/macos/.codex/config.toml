@@ -18,10 +18,14 @@ model_reasoning_effort = "medium"   # low | medium | high | xhigh
 # ---------------------------------------------------------------------
 
 # When does Codex pause for human approval before running a command?
-#   "untrusted"  - ask before any non-trivial command (matches plan-first)
-#   "on-request" - ask only when Codex thinks it should
+#   "on-request" - ask before any non-trivial command (matches plan-first)
 #   "never"      - never ask (use only inside hardened CI sandboxes)
-approval_policy = "untrusted"
+#
+# "untrusted" used to mean the same thing as "on-request" below but is a
+# hard config-load error on current Codex versions (removed, not just
+# deprecated) -- it throws UnsupportedUntrustedApprovalPolicyError and
+# Codex refuses to start at all. Do not reintroduce it.
+approval_policy = "on-request"
 
 # Filesystem and network policy for model-generated commands.
 #   "read-only"          - Codex can read but not write or execute
@@ -81,8 +85,10 @@ env_key = "AZURE_OPENAI_API_KEY"
 # ---------------------------------------------------------------------
 
 [features]
-# Required for the [hooks] table below to actually run.
-codex_hooks = true
+# Required for the [hooks] table below to actually run. "codex_hooks" is
+# the old name; current Codex calls this "hooks" and keeps codex_hooks
+# only as a deprecated alias -- use the current name.
+hooks = true
 
 # Other flags worth knowing. Defaults are fine; uncomment to override.
 # shell_snapshot = true        # speeds repeat commands
@@ -171,6 +177,20 @@ path = "skills/improve-codebase-architecture"
 [skills.codebase-design]
 enabled = true
 path = "skills/codebase-design"
+
+# Archify (archify.si): commented out by default. The files only exist at
+# ~/.codex/skills/archify(-pr)/ when enableArchify = true on this machine's
+# flake.nix entry -- if you've set that AND want Codex to use it, uncomment
+# both stanzas below in this actual file (not just the repo template:
+# config.toml is seeded once, not continuously Nix-managed, see home.nix's
+# seedCodexConfig).
+# [skills.archify]
+# enabled = true
+# path = "skills/archify"
+#
+# [skills.archify-pr]
+# enabled = true
+# path = "skills/archify-pr"
 
 # ---------------------------------------------------------------------
 # Subagents (commented until role configs exist)

@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, user, host, ... }:
+{ config, lib, pkgs, inputs, user, host, enableEngram ? false, claudeAutonomy ? "default", enableArchify ? false, ... }:
 
 let
   # ── opencode.jsonc generation (host-templated) ────────────────────────────
@@ -7,9 +7,8 @@ let
   # here determines whether the "engram" MCP entry exists in the deployed
   # file at all, rather than existing-but-disabled everywhere. This keeps
   # Engram genuinely absent (not just inert) on hosts that haven't accepted
-  # its one-time manual `brew trust` step. See modules/engram-hosts.nix.
-  engramHosts = import ./engram-hosts.nix;
-  engramEnabled = builtins.elem host engramHosts;
+  # its one-time manual `brew trust` step. See flake.nix's enableEngram param.
+  engramEnabled = enableEngram;
   opencodeJsonc = pkgs.runCommand "opencode.jsonc" { } ''
     cat ${./dotfiles/macos/.config/opencode/opencode.jsonc} \
         ${if engramEnabled
@@ -17,6 +16,62 @@ let
           else ./dotfiles/macos/.config/opencode/opencode-no-engram-mcp-snippet.jsonc} \
         > $out
   '';
+
+  # ── Per-machine full-autonomy toggle ──────────────────────────────────────
+  # See flake.nix's claudeAutonomy param (on mkDarwin/mkHomeUser) for the
+  # full rationale. claudeAutonomy = "full" gets Claude Code's
+  # permissions.defaultMode = "bypassPermissions" instead of the restrictive
+  # "default" deployed everywhere else.
+  autonomyEnabled = claudeAutonomy == "full";
+
+  claudeSettingsBase = lib.importJSON ./dotfiles/macos/.claude/settings.json;
+
+  # A small, explicit, auditable delta from the hand-authored restrictive
+  # file -- not a second hand-maintained JSON file that can silently drift.
+  # Only the keys that need to change for bypassPermissions mode are
+  # touched; env, model, sandbox, the secret-file Read() denies, marketplaces
+  # and plugins are inherited unchanged from claudeSettingsBase.
+  claudeSettingsAutonomous = claudeSettingsBase // {
+    permissions =
+      (builtins.removeAttrs claudeSettingsBase.permissions [ "disableBypassPermissionsMode" "ask" ])
+      // { defaultMode = "bypassPermissions"; };
+    hooks = {
+      PreToolUse = [{
+        matcher = "Bash";
+        hooks = [{
+          type    = "command";
+          command = "~/.claude/hooks/pre-bash-audit-log-only.sh";
+        }];
+      }];
+    };
+    # settings.json is a read-only Nix store symlink, so Claude Code can't
+    # persist the first-run bypass-mode acceptance dialog on its own --
+    # without this, the dialog blocks every interactive start.
+    skipDangerousModePermissionPrompt = true;
+  };
+
+  claudeSettingsAutonomousJson =
+    pkgs.runCommand "claude-settings-autonomous.json" { } ''
+      ${pkgs.jq}/bin/jq . ${pkgs.writeText "claude-settings-autonomous-raw.json"
+        (builtins.toJSON claudeSettingsAutonomous)} > $out
+    '';
+
+  claudeSettingsJson =
+    if autonomyEnabled
+    then claudeSettingsAutonomousJson
+    else ./dotfiles/macos/.claude/settings.json;
+
+  # AGENTS.md: the single shared instructions file (Codex, OpenCode, and
+  # Claude via CLAUDE.md's "@~/.codex/AGENTS.md" import) gets an appended
+  # addendum on autonomy-enabled hosts explaining the Execution Safety hard
+  # rules are relaxed there. Base file is untouched everywhere else.
+  agentsMd =
+    if autonomyEnabled
+    then pkgs.runCommand "AGENTS.md" { } ''
+      cat ${./dotfiles/macos/.codex/AGENTS.md} \
+          ${./dotfiles/macos/.codex/AGENTS-autonomy-addendum.md} > $out
+    ''
+    else ./dotfiles/macos/.codex/AGENTS.md;
 in
 {
   # Let Home Manager install and manage itself.
@@ -130,11 +185,19 @@ in
     };
 
     ".claude/CLAUDE.md".source         = ./dotfiles/macos/.claude/CLAUDE.md;
-    ".claude/settings.json".source     = ./dotfiles/macos/.claude/settings.json;
+    ".claude/settings.json".source     = claudeSettingsJson;
     ".claude/agents/adversary.md".source     = ./dotfiles/macos/.claude/agents/adversary.md;
     ".claude/agents/diff-reviewer.md".source = ./dotfiles/macos/.claude/agents/diff-reviewer.md;
     ".claude/hooks/pre-bash-host-isolation.sh" = {
       source     = ./dotfiles/macos/.claude/hooks/pre-bash-host-isolation.sh;
+      executable = true;
+    };
+    # Audit-only hook used instead of the one above when claudeAutonomy =
+    # "full" (flake.nix). Always deployed (harmless if unreferenced) so
+    # flipping that param doesn't require a separate file dependency change.
+    # See claudeSettingsAutonomous above.
+    ".claude/hooks/pre-bash-audit-log-only.sh" = {
+      source     = ./dotfiles/macos/.claude/hooks/pre-bash-audit-log-only.sh;
       executable = true;
     };
     ".claude/skills/diff-self-review/SKILL.md".source    = ./dotfiles/macos/.claude/skills/diff-self-review/SKILL.md;
@@ -169,6 +232,12 @@ in
     ".claude/skills/codebase-design/SKILL.md".source           = ./dotfiles/macos/.claude/skills/codebase-design/SKILL.md;
     ".claude/skills/codebase-design/DEEPENING.md".source       = ./dotfiles/macos/.claude/skills/codebase-design/DEEPENING.md;
     ".claude/skills/codebase-design/DESIGN-IT-TWICE.md".source = ./dotfiles/macos/.claude/skills/codebase-design/DESIGN-IT-TWICE.md;
+    # Archify (archify.si): whole directories symlinked from the pinned
+    # archify-skill flake input, not individual files like every skill above
+    # -- it's a ~25MB bundled Node tool, not a markdown-only skill. Gated by
+    # enableArchify (flake.nix), not deployed via the upstream npx installer.
+    ".claude/skills/archify"    = lib.mkIf enableArchify { source = inputs.archify-skill + "/archify"; };
+    ".claude/skills/archify-pr" = lib.mkIf enableArchify { source = inputs.archify-skill + "/archify-pr"; };
     ".claude/skills/terminal-browser/SKILL.md".source          = ./dotfiles/macos/.claude/skills/terminal-browser/SKILL.md;
     # ── Path-scoped rule templates (project-level scaffold) ───────────────────
     # These live at user level so they're version-controlled and synced across
@@ -180,8 +249,14 @@ in
     ".claude/rules-templates/dotnet.md".source = ./dotfiles/macos/.claude/rules-templates/dotnet.md;
 
     # ── Codex config ──────────────────────────────────────────────────────────
-    ".codex/AGENTS.md".source   = ./dotfiles/macos/.codex/AGENTS.md;
-    ".codex/config.toml".source = ./dotfiles/macos/.codex/config.toml;
+    # config.toml is intentionally NOT symlinked (unlike every other managed
+    # dotfile) -- Codex writes back to it constantly at runtime: project
+    # trust-level answers, [notice] warning-acknowledgment flags, [tui]
+    # state, and more, all via in-place edits that preserve comments. A
+    # read-only Nix store symlink makes every one of those writes fail
+    # ("read-only file" errors). See home.activation.seedCodexConfig below,
+    # same seed-once-then-leave-alone pattern already used for ~/.zshenv.
+    ".codex/AGENTS.md".source   = agentsMd;
     ".codex/hooks/pre-shell-host-isolation.sh" = {
       source     = ./dotfiles/macos/.codex/hooks/pre-shell-host-isolation.sh;
       executable = true;
@@ -223,13 +298,20 @@ in
     ".codex/skills/codebase-design/SKILL.md".source           = ./dotfiles/macos/.claude/skills/codebase-design/SKILL.md;
     ".codex/skills/codebase-design/DEEPENING.md".source       = ./dotfiles/macos/.claude/skills/codebase-design/DEEPENING.md;
     ".codex/skills/codebase-design/DESIGN-IT-TWICE.md".source = ./dotfiles/macos/.claude/skills/codebase-design/DESIGN-IT-TWICE.md;
+    # Archify -- see the .claude/skills/archify comment above. Codex also
+    # needs a [skills.archify]/[skills.archify-pr] entry in config.toml to
+    # actually register it (commented out there by default -- config.toml
+    # is seed-once, not continuously Nix-managed, so uncomment it in your
+    # own ~/.codex/config.toml too, not just here).
+    ".codex/skills/archify"    = lib.mkIf enableArchify { source = inputs.archify-skill + "/archify"; };
+    ".codex/skills/archify-pr" = lib.mkIf enableArchify { source = inputs.archify-skill + "/archify-pr"; };
     ".codex/skills/terminal-browser/SKILL.md".source          = ./dotfiles/macos/.claude/skills/terminal-browser/SKILL.md;
 
     # ── opencode config ───────────────────────────────────────────────────────
     # opencode reads ~/.claude/CLAUDE.md natively -- no symlink needed.
     # opencode reads project AGENTS.md natively; global AGENTS.md shared with Codex.
     ".config/opencode/opencode.jsonc".source     = opencodeJsonc;
-    ".config/opencode/AGENTS.md".source          = ./dotfiles/macos/.codex/AGENTS.md;
+    ".config/opencode/AGENTS.md".source          = agentsMd;
     ".config/opencode/dcp.jsonc".source          = ./dotfiles/macos/.config/opencode/dcp.jsonc;
     # oh-my-openagent.json kept in repo as reference but no longer deployed --
     # superseded by oh-my-opencode-slim.jsonc (plugin registered in opencode.jsonc).
@@ -240,7 +322,7 @@ in
     # Auto-loaded from this directory at OpenCode startup (no opencode.jsonc
     # "plugin" array entry needed -- that array is for npm packages only; see
     # opencode.ai/docs/plugins "From local files"). Gated to the same
-    # engram-hosts.nix list as the MCP block itself -- meaningless without
+    # enableEngram flag as the MCP block itself -- meaningless without
     # Engram installed. See the file's own header comment for full rationale.
     ".config/opencode/plugins/engram-nudge.ts".source = ./dotfiles/macos/.config/opencode/plugins/engram-nudge.ts;
   } // {
@@ -293,6 +375,9 @@ in
     ".config/opencode/skills/codebase-design/SKILL.md".source           = ./dotfiles/macos/.claude/skills/codebase-design/SKILL.md;
     ".config/opencode/skills/codebase-design/DEEPENING.md".source       = ./dotfiles/macos/.claude/skills/codebase-design/DEEPENING.md;
     ".config/opencode/skills/codebase-design/DESIGN-IT-TWICE.md".source = ./dotfiles/macos/.claude/skills/codebase-design/DESIGN-IT-TWICE.md;
+    # Archify -- see the .claude/skills/archify comment above.
+    ".config/opencode/skills/archify"    = lib.mkIf enableArchify { source = inputs.archify-skill + "/archify"; };
+    ".config/opencode/skills/archify-pr" = lib.mkIf enableArchify { source = inputs.archify-skill + "/archify-pr"; };
     ".config/opencode/skills/terminal-browser/SKILL.md".source          = ./dotfiles/macos/.claude/skills/terminal-browser/SKILL.md;
   };
 
@@ -312,6 +397,32 @@ in
     if [ ! -f "$HOME/.fzf-git.sh/fzf-git.sh" ]; then
       echo "[bootstrap] Cloning fzf-git.sh..."
       $DRY_RUN_CMD /usr/bin/git clone --depth=1 https://github.com/junegunn/fzf-git.sh "$HOME/.fzf-git.sh"
+    fi
+  '';
+
+  # Make the autonomy toggle's state visible at every activation, same as
+  # homebrew.nix does for the Engram tap. See flake.nix's claudeAutonomy param.
+  home.activation.autonomyNotice = lib.mkIf autonomyEnabled (
+    lib.hm.dag.entryAfter ["writeBoundary"] ''
+      echo "[autonomy] ${user}@${host} is running Claude Code with full autonomy (permissions.defaultMode=bypassPermissions, audit-only hook, sandbox still enabled). Set claudeAutonomy = \"default\" on this machine's flake.nix entry to change this."
+    ''
+  );
+
+  # Seed ~/.codex/config.toml from the repo template on first run only, then
+  # leave it alone -- same pattern as the ~/.zshenv seed below. Codex rewrites
+  # this file in place at runtime (trust-level answers, [notice] flags, [tui]
+  # state), so it can't be a Nix store symlink the way every other managed
+  # dotfile is. Tradeoff: later edits to the repo's config.toml template do
+  # NOT auto-propagate to already-bootstrapped machines -- diff and re-apply
+  # by hand (e.g. `cp modules/dotfiles/macos/.codex/config.toml ~/.codex/` 
+  # after reviewing what changed) when you want to pull in a repo update.
+  home.activation.seedCodexConfig = lib.hm.dag.entryAfter ["writeBoundary"] ''
+    CODEX_CONFIG="$HOME/.codex/config.toml"
+    if [ ! -f "$CODEX_CONFIG" ]; then
+      echo "[bootstrap] ~/.codex/config.toml not found — seeding from template..."
+      $DRY_RUN_CMD mkdir -p "$HOME/.codex"
+      $DRY_RUN_CMD cp "${./dotfiles/macos/.codex/config.toml}" "$CODEX_CONFIG"
+      $DRY_RUN_CMD chmod u+w "$CODEX_CONFIG"
     fi
   '';
 

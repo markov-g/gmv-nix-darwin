@@ -211,8 +211,8 @@
   // ── MCP servers ──────────────────────────────────────────────────────────────
   // NOTE: this object is deliberately left OPEN (no closing "}" for "mcp", no
   // final "}" for the file) -- home.nix splices in a closing block here, with
-  // or without the "engram" entry depending on whether this host is listed in
-  // modules/engram-hosts.nix. See home.nix's opencode.jsonc generation and
+  // or without the "engram" entry depending on this machine's enableEngram
+  // param (flake.nix). See home.nix's opencode.jsonc generation and
   // modules/dotfiles/macos/.config/opencode/opencode-engram-mcp-snippet.jsonc
   // for the part that gets conditionally appended.
   "mcp": {

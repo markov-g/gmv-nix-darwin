@@ -1,10 +1,11 @@
 ,
 
     // Engram: local-only persistent memory (Gentleman-Programming/engram).
-    // Installed via Nix-pinned Homebrew tap, gated to hosts listed in
-    // modules/engram-hosts.nix -- see flake.nix + casks.nix for the tap/cask,
-    // and homebrew.nix for the one-time `brew trust` activation reminder
-    // (Homebrew's Tap Trust gate has no declarative/non-interactive bypass).
+    // Installed via Nix-pinned Homebrew tap, gated to machines with
+    // enableEngram = true on their flake.nix mkDarwin/mkHomeUser call --
+    // see flake.nix + casks.nix for the tap/cask, and homebrew.nix for the
+    // one-time `brew trust` activation reminder (Homebrew's Tap Trust gate
+    // has no declarative/non-interactive bypass).
     //
     // This is Engram's documented "manual MCP-only" path, not its
     // `engram setup opencode` command. That command would imperatively copy a

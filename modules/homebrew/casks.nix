@@ -1,17 +1,16 @@
-# Called as: import ./homebrew/casks.nix { inherit host; }
+# Called as: import ./homebrew/casks.nix { inherit host enableEngram; }
 # Returns the merged cask list for that machine: shared ++ hostSpecific ++ engram
-{ host }:
+{ host, enableEngram ? false }:
 
 let
   # ── Engram (local-only memory MCP server) ─────────────────────────────────
-  # Only on hosts listed in engram-hosts.nix -- see that file for why this is
-  # gated rather than shared. Kept as its own list (not folded into
-  # hostSpecific) so one shared engram-hosts.nix stays the single source of
-  # truth across flake.nix (tap), here (cask), homebrew.nix (trust reminder),
-  # and opencode.jsonc (MCP block) -- add/remove a host in one place only.
-  engramHosts = import ../engram-hosts.nix;
+  # Only when enableEngram is set on this machine's mkDarwin call in
+  # flake.nix -- see the comment above mkDarwin for why this is gated rather
+  # than shared. Kept as its own list (not folded into hostSpecific) so
+  # enableEngram stays the single flag across flake.nix (tap), here (cask),
+  # homebrew.nix (trust reminder), and home.nix / opencode.jsonc (MCP block).
   engramCasks =
-    if builtins.elem host engramHosts
+    if enableEngram
     then [ { name = "gentleman-programming/tap/engram"; greedy = true; } ]
     else [ ];
   # ── Shared casks — installed on every machine ─────────────────────────────
@@ -63,6 +62,7 @@ let
       { name = "devonthink"; greedy = true; }
       # { name = "github-copilot-for-xcode"; greedy = true; }
       { name = "ledger-wallet"; greedy = true; }
+      { name = "trezor-suite"; greedy = true; } # TREZOR Suite -- companion app for the Trezor hardware wallet
       { name = "multipass"; greedy = true; }
       { name = "path-finder"; greedy = true; }
       { name = "proton-mail-bridge"; greedy = true; }

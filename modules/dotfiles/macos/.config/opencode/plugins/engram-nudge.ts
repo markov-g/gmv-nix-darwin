@@ -88,9 +88,9 @@
 // directories are automatically loaded at startup" -- no entry needed in
 // opencode.jsonc's "plugin" array, that array is for npm packages only).
 // Deployed here via home.nix (Nix-managed, same as every other dotfile in
-// this repo), gated to hosts listed in modules/engram-hosts.nix -- same
-// gate as the mcp.engram block itself, since this plugin is meaningless
-// without Engram actually being installed.
+// this repo), gated to the same enableEngram flag (flake.nix) as the
+// mcp.engram block itself, since this plugin is meaningless without
+// Engram actually being installed.
 
 const THRESHOLD_SECS = Number(process.env.ENGRAM_NUDGE_THRESHOLD_SECS ?? 900);
 const COOLDOWN_SECS = Number(process.env.ENGRAM_NUDGE_COOLDOWN_SECS ?? 900);
