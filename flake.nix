@@ -201,8 +201,8 @@
         system         = "aarch64-darwin";
         enableMas      = true;
         enableEngram   = true;   # was added to the old engram-hosts.nix on origin/mac-mini (a2906cf), carried forward here
-        claudeAutonomy = "default";
-        enableArchify  = false;
+        claudeAutonomy = "full";
+        enableArchify  = true;
       };
 
       "minidevbox" = mkDarwin {
