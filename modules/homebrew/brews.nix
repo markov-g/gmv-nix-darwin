@@ -34,7 +34,7 @@
   "herdr" # AI-aware terminal multiplexer (tmux replacement candidate)
   # "hermes-agent"
   # "htop"               # → Nix (system.nix)
-  "huggingface-cli"
+  "hf" # was "huggingface-cli" -- renamed upstream (Homebrew/homebrew-core), binaries: hf, tiny-agents
   "iproute2mac"
   "jenv" # Java version manager
   "k8sgpt"

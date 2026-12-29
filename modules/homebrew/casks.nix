@@ -43,6 +43,7 @@ let
     { name = "orbstack"; greedy = true; }
     { name = "orion"; greedy = true; }
     { name = "podman-desktop"; greedy = true; }
+    { name = "rex-app"; greedy = true; } # superlogical.com/rex -- Ghostty-team terminal, tmux-style persistent sessions; trial alongside Herdr, not a tmux replacement yet
     { name = "terminal-browser"; greedy = true; } # zenbu-labs/terminal-browser -- see terminal-browser skill
     { name = "visual-studio-code"; greedy = true; }
     { name = "xquartz"; greedy = true; }

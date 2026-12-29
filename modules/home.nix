@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, user, host, enableEngram ? false, claudeAutonomy ? "default", enableArchify ? false, ... }:
+{ config, lib, pkgs, inputs, user, host, enableEngram ? false, claudeAutonomy ? "default", enableArchify ? false, claudeSettingsManaged ? true, ... }:
 
 let
   # ── opencode.jsonc generation (host-templated) ────────────────────────────
@@ -185,7 +185,12 @@ in
     };
 
     ".claude/CLAUDE.md".source         = ./dotfiles/macos/.claude/CLAUDE.md;
-    ".claude/settings.json".source     = claudeSettingsJson;
+    # claudeSettingsManaged = false (see flake.nix's mkDarwin param) skips this
+    # entry entirely, leaving ~/.claude/settings.json a plain, writable file
+    # instead of a read-only Nix store symlink. Used on SE1FXHLQH3MTP so a
+    # Siemens-managed provisioning tool can overwrite it with a corporate
+    # config without fighting home-manager on every activation.
+    ".claude/settings.json" = lib.mkIf claudeSettingsManaged { source = claudeSettingsJson; };
     ".claude/agents/adversary.md".source     = ./dotfiles/macos/.claude/agents/adversary.md;
     ".claude/agents/diff-reviewer.md".source = ./dotfiles/macos/.claude/agents/diff-reviewer.md;
     ".claude/hooks/pre-bash-host-isolation.sh" = {
@@ -213,6 +218,7 @@ in
     ".claude/skills/wayfinder/SKILL.md".source              = ./dotfiles/macos/.claude/skills/wayfinder/SKILL.md;
     ".claude/skills/grill-me/SKILL.md".source               = ./dotfiles/macos/.claude/skills/grill-me/SKILL.md;
     ".claude/skills/handoff/SKILL.md".source                = ./dotfiles/macos/.claude/skills/handoff/SKILL.md;
+    ".claude/skills/academic-writing/SKILL.md".source       = ./dotfiles/macos/.claude/skills/academic-writing/SKILL.md;
     ".claude/skills/grow/SKILL.md".source     = ./dotfiles/macos/.claude/skills/grow/SKILL.md;
     ".claude/skills/grow/CLASSIFY.md".source  = ./dotfiles/macos/.claude/skills/grow/CLASSIFY.md;
     ".claude/skills/grow/DIAGNOSE.md".source  = ./dotfiles/macos/.claude/skills/grow/DIAGNOSE.md;
@@ -279,6 +285,7 @@ in
     ".codex/skills/wayfinder/SKILL.md".source              = ./dotfiles/macos/.claude/skills/wayfinder/SKILL.md;
     ".codex/skills/grill-me/SKILL.md".source               = ./dotfiles/macos/.claude/skills/grill-me/SKILL.md;
     ".codex/skills/handoff/SKILL.md".source                = ./dotfiles/macos/.claude/skills/handoff/SKILL.md;
+    ".codex/skills/academic-writing/SKILL.md".source       = ./dotfiles/macos/.claude/skills/academic-writing/SKILL.md;
     ".codex/skills/grow/SKILL.md".source     = ./dotfiles/macos/.claude/skills/grow/SKILL.md;
     ".codex/skills/grow/CLASSIFY.md".source  = ./dotfiles/macos/.claude/skills/grow/CLASSIFY.md;
     ".codex/skills/grow/DIAGNOSE.md".source  = ./dotfiles/macos/.claude/skills/grow/DIAGNOSE.md;
@@ -356,6 +363,7 @@ in
     ".config/opencode/skills/wayfinder/SKILL.md".source              = ./dotfiles/macos/.claude/skills/wayfinder/SKILL.md;
     ".config/opencode/skills/grill-me/SKILL.md".source               = ./dotfiles/macos/.claude/skills/grill-me/SKILL.md;
     ".config/opencode/skills/handoff/SKILL.md".source                = ./dotfiles/macos/.claude/skills/handoff/SKILL.md;
+    ".config/opencode/skills/academic-writing/SKILL.md".source       = ./dotfiles/macos/.claude/skills/academic-writing/SKILL.md;
     ".config/opencode/skills/grow/SKILL.md".source     = ./dotfiles/macos/.claude/skills/grow/SKILL.md;
     ".config/opencode/skills/grow/CLASSIFY.md".source  = ./dotfiles/macos/.claude/skills/grow/CLASSIFY.md;
     ".config/opencode/skills/grow/DIAGNOSE.md".source  = ./dotfiles/macos/.claude/skills/grow/DIAGNOSE.md;
