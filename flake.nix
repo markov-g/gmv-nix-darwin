@@ -97,7 +97,16 @@
     # overwrite it with a corporate config without home-manager reverting it
     # on the next activation. home-manager-only concern, so it's threaded
     # into extraSpecialArgs below, not the top-level specialArgs.
-    mkDarwin = { host, user, system ? "aarch64-darwin", enableMas ? true, enableEngram ? false, claudeAutonomy ? "default", enableArchify ? false, claudeSettingsManaged ? true }:
+    #
+    # enableManagedClaudeCode: false (default) deploys ~/.zshrc and ~/.profile
+    # verbatim. Set true to append two extra lines (token-env sourcing,
+    # ~/.local/bin PATH) matching exactly what Siemens's managed-claude-code
+    # installer (post-install.sh) itself writes to a shell profile by
+    # default -- see home.nix's managedClaudeCodeSnippet comment for why.
+    # Used on SE1FXHLQH3MTP so that installer's own idempotency check
+    # recognizes the profile as already set up instead of crashing trying to
+    # append to a read-only Nix-managed file.
+    mkDarwin = { host, user, system ? "aarch64-darwin", enableMas ? true, enableEngram ? false, claudeAutonomy ? "default", enableArchify ? false, claudeSettingsManaged ? true, enableManagedClaudeCode ? false }:
       nix-darwin.lib.darwinSystem {
         specialArgs = { inherit host user inputs enableMas enableEngram claudeAutonomy enableArchify; };
 
@@ -150,7 +159,7 @@
             home-manager.useGlobalPkgs   = true;
             home-manager.useUserPackages = true;
             home-manager.backupFileExtension = "hm-backup";
-            home-manager.extraSpecialArgs = { inherit host user inputs enableEngram claudeAutonomy enableArchify claudeSettingsManaged; };
+            home-manager.extraSpecialArgs = { inherit host user inputs enableEngram claudeAutonomy enableArchify claudeSettingsManaged enableManagedClaudeCode; };
             home-manager.sharedModules   = [ inputs.sops-nix.homeManagerModules.sops ];
             home-manager.users.${user}   = import ./modules/home.nix;
           })
@@ -182,84 +191,91 @@
       # readable from its own block, with nothing hidden behind an omitted
       # default. Defaults: enableMas = true, enableEngram = false,
       # claudeAutonomy = "default", enableArchify = false,
-      # claudeSettingsManaged = true.
+      # claudeSettingsManaged = true, enableManagedClaudeCode = false.
 
       "r1pp3r" = mkDarwin {
-        host                  = "r1pp3r";
-        user                  = "r1pp3r";
-        system                = "aarch64-darwin";
-        enableMas             = true;
-        enableEngram          = false;
-        claudeAutonomy        = "default";
-        enableArchify         = false;
-        claudeSettingsManaged = true;
+        host                    = "r1pp3r";
+        user                    = "r1pp3r";
+        system                  = "aarch64-darwin";
+        enableMas               = true;
+        enableEngram            = false;
+        claudeAutonomy          = "default";
+        enableArchify           = false;
+        claudeSettingsManaged   = true;
+        enableManagedClaudeCode = false;
       };
 
       "SE1L649RJQC4F" = mkDarwin {
-        host                  = "SE1L649RJQC4F";
-        user                  = "mch12700";    # different username on work machine
-        system                = "aarch64-darwin";
-        enableMas             = true;
-        enableEngram          = false;
-        claudeAutonomy        = "default";
-        enableArchify         = false;
-        claudeSettingsManaged = true;
+        host                    = "SE1L649RJQC4F";
+        user                    = "mch12700";    # different username on work machine
+        system                  = "aarch64-darwin";
+        enableMas               = true;
+        enableEngram            = false;
+        claudeAutonomy          = "default";
+        enableArchify           = false;
+        claudeSettingsManaged   = true;
+        enableManagedClaudeCode = false;
       };
 
       "SE1FXHLQH3MTP" = mkDarwin {
-        host                  = "SE1FXHLQH3MTP";
-        user                  = "mch12700";    # different username on work machine
-        system                = "aarch64-darwin";
-        enableMas             = true;
-        enableEngram          = true;   # was added to the old engram-hosts.nix on origin/mac-mini (a2906cf), carried forward here
-        claudeAutonomy        = "full";
-        enableArchify         = true;
-        claudeSettingsManaged = false;  # Siemens-managed provisioning overwrites ~/.claude/settings.json; see mkDarwin's comment above
+        host                    = "SE1FXHLQH3MTP";
+        user                    = "mch12700";    # different username on work machine
+        system                  = "aarch64-darwin";
+        enableMas               = true;
+        enableEngram            = true;   # was added to the old engram-hosts.nix on origin/mac-mini (a2906cf), carried forward here
+        claudeAutonomy          = "full";
+        enableArchify           = true;
+        claudeSettingsManaged   = false;  # Siemens-managed provisioning overwrites ~/.claude/settings.json; see mkDarwin's comment above
+        enableManagedClaudeCode = true;   # pre-seeds ~/.zshrc and ~/.profile for Siemens's managed-claude-code installer; see mkDarwin's comment above
       };
 
       "minidevbox" = mkDarwin {
-        host                  = "minidevbox";
-        user                  = "r1pp3r";
-        system                = "aarch64-darwin";
-        enableMas             = true;
-        enableEngram          = true;
-        claudeAutonomy        = "default";
-        enableArchify         = false;
-        claudeSettingsManaged = true;
+        host                    = "minidevbox";
+        user                    = "r1pp3r";
+        system                  = "aarch64-darwin";
+        enableMas               = true;
+        enableEngram            = true;
+        claudeAutonomy          = "default";
+        enableArchify           = false;
+        claudeSettingsManaged   = true;
+        enableManagedClaudeCode = false;
       };
 
       "minidevboxvm" = mkDarwin {
-        host                  = "minidevboxvm";
-        user                  = "devel";
-        system                = "aarch64-darwin";
-        enableMas             = true;
-        enableEngram          = false;
-        claudeAutonomy        = "default";
-        enableArchify         = false;
-        claudeSettingsManaged = true;
+        host                    = "minidevboxvm";
+        user                    = "devel";
+        system                  = "aarch64-darwin";
+        enableMas               = true;
+        enableEngram            = false;
+        claudeAutonomy          = "default";
+        enableArchify           = false;
+        claudeSettingsManaged   = true;
+        enableManagedClaudeCode = false;
       };
 
       "openclaw" = mkDarwin {
-        host                  = "openclaw";
-        user                  = "r1pp3r";
-        system                = "aarch64-darwin";
-        enableMas             = false;   # no Apple ID on this machine
-        enableEngram          = false;
-        claudeAutonomy        = "full";
-        enableArchify         = true;
-        claudeSettingsManaged = true;
+        host                    = "openclaw";
+        user                    = "r1pp3r";
+        system                  = "aarch64-darwin";
+        enableMas               = false;   # no Apple ID on this machine
+        enableEngram            = false;
+        claudeAutonomy          = "full";
+        enableArchify           = true;
+        claudeSettingsManaged   = true;
+        enableManagedClaudeCode = false;
       };
 
       # Uncomment + fill in to add another machine (keep every key explicit):
       # "worklaptop" = mkDarwin {
-      #   host                  = "worklaptop";
-      #   user                  = "gmarkov";    # different username on work machine
-      #   system                = "aarch64-darwin";
-      #   enableMas             = false;   # no Apple ID on this machine
-      #   enableEngram          = false;
-      #   claudeAutonomy        = "default";
-      #   enableArchify         = false;
-      #   claudeSettingsManaged = true;
+      #   host                    = "worklaptop";
+      #   user                    = "gmarkov";    # different username on work machine
+      #   system                  = "aarch64-darwin";
+      #   enableMas               = false;   # no Apple ID on this machine
+      #   enableEngram            = false;
+      #   claudeAutonomy          = "default";
+      #   enableArchify           = false;
+      #   claudeSettingsManaged   = true;
+      #   enableManagedClaudeCode = false;
       # };
     };
 

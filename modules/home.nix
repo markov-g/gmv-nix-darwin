@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, user, host, enableEngram ? false, claudeAutonomy ? "default", enableArchify ? false, claudeSettingsManaged ? true, ... }:
+{ config, lib, pkgs, inputs, user, host, enableEngram ? false, claudeAutonomy ? "default", enableArchify ? false, claudeSettingsManaged ? true, enableManagedClaudeCode ? false, ... }:
 
 let
   # ── opencode.jsonc generation (host-templated) ────────────────────────────
@@ -72,6 +72,49 @@ let
           ${./dotfiles/macos/.codex/AGENTS-autonomy-addendum.md} > $out
     ''
     else ./dotfiles/macos/.codex/AGENTS.md;
+
+  # ── managed-claude-code (Siemens enterprise installer) pre-seeded shell blocks ──
+  # See flake.nix's enableManagedClaudeCode param for the full rationale. These
+  # two lines are byte-identical to what Siemens's managed-claude-code
+  # post-install.sh itself writes to a shell profile by default (TOKEN_FILE
+  # unset) -- see its profile_ensure_line()/step_s10()/s12_persist_path()
+  # functions. Pre-seeding them lets the installer's own idempotency check
+  # (grep -qF "# managed-claude-code: <id>") recognize the profile as already
+  # set up and skip appending to it, which would otherwise fail with
+  # "Permission denied" against a read-only Nix-managed file (installer error
+  # MCC-E22). Not a spoof of the installer's verification -- it's satisfying
+  # the same idempotency contract a second real run would satisfy on its own.
+  managedClaudeCodeSnippet = ./dotfiles/macos/.managed-claude-code-snippet.sh;
+
+  # Simple end-of-file append: safe for .profile (no exec/exit anywhere in it).
+  mccAppend = baseFile:
+    if enableManagedClaudeCode
+    then pkgs.runCommand "managed-claude-code-merged" { } ''
+      cat ${baseFile} ${managedClaudeCodeSnippet} > $out
+    ''
+    else baseFile;
+
+  # .zshrc is NOT safe to append-at-the-end: its "Tmux autostart" section
+  # either `exec`s into tmux (replacing the shell process outright) or exits
+  # early when no TTY is attached, so content placed after it would never run
+  # for the outermost pre-tmux shell or any non-interactive `zsh -c '...'`
+  # invocation. .zshrc is therefore split into two source files at that exact
+  # boundary -- .zshrc (everything before) and .zshrc.tmux-autostart (the
+  # autostart section itself, unchanged) -- so the managed-claude-code
+  # snippet can be spliced in between: it then runs unconditionally, before
+  # tmux, before the no-TTY exit, every time, instead of depending on which
+  # control-flow path a given shell happens to take.
+  zshrcFile = pkgs.runCommand "zshrc-merged" { } (
+    if enableManagedClaudeCode
+    then ''
+      cat ${./dotfiles/macos/.zshrc} ${managedClaudeCodeSnippet} ${./dotfiles/macos/.zshrc.tmux-autostart} > $out
+    ''
+    else ''
+      cat ${./dotfiles/macos/.zshrc} ${./dotfiles/macos/.zshrc.tmux-autostart} > $out
+    ''
+  );
+
+  profileFile = mccAppend ./dotfiles/macos/.profile.include_always;
 in
 {
   # Let Home Manager install and manage itself.
@@ -95,7 +138,7 @@ in
   # Raw configuration files (shared across all users/machines)
   home.file = {
     # ── Shell ───────────────────────────────────────────────────
-    ".zshrc".source    = ./dotfiles/macos/.zshrc;
+    ".zshrc".source    = zshrcFile;
     # .zshenv is intentionally NOT managed by Nix — it must remain a regular writable
     # file so that apps like ServBay can inject / rewrite their env blocks.
     # On a new machine, seed it once: cp modules/dotfiles/macos/.zshenv.seed ~/.zshenv
@@ -132,7 +175,7 @@ in
     ".wakeup" = { source = ./dotfiles/macos/.wakeup; executable = true; };
 
     # ── .profile (legacy sh/bash entry-point → delegates to .profile.include_always) ──
-    ".profile".source = ./dotfiles/macos/.profile.include_always;
+    ".profile".source = profileFile;
 
     # ── ~/bin scripts ────────────────────────────────────────────
     "bin/bootstrap-macos.sh"                 = { source = ./dotfiles/macos/bin/bootstrap-macos.sh;                 executable = true; };

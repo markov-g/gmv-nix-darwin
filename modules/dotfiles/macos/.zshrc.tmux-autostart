@@ -1,0 +1,67 @@
+# ── Tmux autostart ────────────────────────────────────────────────────────────
+# Policy:
+#   .zshrc owns the default tmux layout.
+#   tmux-continuum auto-restore must stay OFF in ~/.tmux.conf.
+#
+# Behavior:
+#   - If already inside tmux: do nothing.
+#   - If inside a Herdr pane: do nothing (see below).
+#   - If no real TTY is available: exit cleanly.
+#   - If ${USER}-tmux already exists: attach to it.
+#   - Otherwise: create a fresh deterministic 6-window layout and attach.
+#
+# Important:
+#   Do NOT call `tmux start-server` here. Starting the server early can trigger
+#   plugin startup hooks before this guard logic runs.
+#
+# Herdr guard (required — see https://herdr.dev/docs/agents/#vms-and-sandbox-wrappers):
+#   Window 7 launches herdr via ~/.herdr-start.sh. On a brand-new machine with
+#   no session.json, Herdr's first default pane is a blank login shell with
+#   $TMUX unset (a fresh pane PTY is not itself a tmux pane), so without this
+#   check that pane's .zshrc would re-run this whole autostart block, spawning
+#   its own window 7 -> another herdr -> another blank pane -> recursively
+#   forever. $HERDR_ENV=1 is set on every process Herdr spawns in a pane, so
+#   checking it (independent of $TMUX) blocks the recursion at its source.
+_TMUX_SESSION="${USER}-tmux"
+if [[ -z "${TMUX:-}" ]] && [[ "${TERM:-}" != screen* ]] && [[ "${HERDR_ENV:-}" != "1" ]]; then
+  if [[ ! -t 0 ]]; then
+    exit 0
+  fi
+  if tmux has-session -t "${_TMUX_SESSION}" 2>/dev/null; then
+    exec tmux attach-session -t "${_TMUX_SESSION}"
+  fi
+  tmux new-session -d -s "${_TMUX_SESSION}" -n '~/Desktop' -c "$HOME/Desktop"
+  tmux send-keys -t "${_TMUX_SESSION}:1" 'clear' Enter
+  tmux new-window -t "${_TMUX_SESSION}:2" -n '2: macports' -c "$HOME"
+  tmux send-keys -t "${_TMUX_SESSION}:2" 'source ~/.profile.macports 2>/dev/null; cd /opt/local 2>/dev/null || cd ~; clear' Enter
+  tmux new-window -t "${_TMUX_SESSION}:3" -n '3: homebrew' -c "$HOME"
+  tmux send-keys -t "${_TMUX_SESSION}:3" 'source ~/.profile.homebrew 2>/dev/null; cd ~/PACKAGEMGMT/Homebrew 2>/dev/null || cd ~; clear' Enter
+  tmux new-window -t "${_TMUX_SESSION}:4" -n '4: nix' -c "$HOME/.config/nix-darwin"
+  tmux send-keys -t "${_TMUX_SESSION}:4" 'clear' Enter
+  tmux new-window -t "${_TMUX_SESSION}:5" -n '5: ~' -c "$HOME"
+  tmux send-keys -t "${_TMUX_SESSION}:5" 'clear' Enter
+  tmux new-window -t "${_TMUX_SESSION}:6" -n '6: ~' -c "$HOME"
+  tmux send-keys -t "${_TMUX_SESSION}:6" 'clear' Enter
+  tmux new-window -t "${_TMUX_SESSION}:7" -n '7: herdr' -c "$HOME"
+  tmux send-keys -t "${_TMUX_SESSION}:7" '~/.herdr-start.sh' Enter
+  tmux select-window -t "${_TMUX_SESSION}:1"
+  exec tmux attach-session -t "${_TMUX_SESSION}"
+fi
+unset _TMUX_SESSION
+
+# ── zoxide (smarter cd) ───────────────────────────────────────────────────────
+# `z <fuzzy>` to jump directories, `zi` for interactive fzf selection.
+if command -v zoxide &>/dev/null; then
+  eval "$(zoxide init zsh --cmd z)"
+fi
+
+# ── atuin (shell history on steroids) ────────────────────────────────────────
+# Ctrl-R opens a full-context fuzzy history search with timestamps.
+# Run `atuin login` to sync history across machines (optional, free).
+if command -v atuin &>/dev/null; then
+  eval "$(atuin init zsh --disable-up-arrow)"
+fi
+
+# ── Powerlevel10k instant prompt & config ────────────────────────────────────
+# To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
+[[ -f ~/.p10k.zsh ]] && source ~/.p10k.zsh
